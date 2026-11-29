@@ -1,9 +1,12 @@
 # CRUDS - Product Management System
 
-A small product management app I built with plain HTML, CSS and JavaScript. You can add products, edit them, delete them, search, sort and export everything to a CSV file. All the data is saved in your browser, so there is no server or database to set up.
+A full-stack product management app built with HTML, CSS, JavaScript and Supabase (PostgreSQL + authentication). Users sign up, log in and manage their own products: add, edit, delete, search, sort and export to CSV. Data is stored in a real cloud database, so it is available on any device, and Row Level Security makes sure every user only sees their own products.
 
 ## Features
 
+- Sign up, log in and log out (email and password)
+- Products saved in a PostgreSQL database in the cloud
+- Each user only sees and edits their own products (Row Level Security)
 - Create, read, update and delete products
 - Each product has a permanent ID that never changes
 - The total per unit (price + taxes + ads - discount) updates live while you type
@@ -25,7 +28,8 @@ A small product management app I built with plain HTML, CSS and JavaScript. You 
 - HTML
 - CSS (custom properties for the theme colors)
 - Vanilla JavaScript
-- localStorage
+- Supabase (PostgreSQL database, authentication, Row Level Security)
+- supabase-js client
 
 ## How to Run
 
@@ -33,9 +37,10 @@ A small product management app I built with plain HTML, CSS and JavaScript. You 
    ```bash
    git clone https://github.com/Markehab1/Product-management-system-CRUDS-.git
    ```
-2. Open `index.html` in your browser.
-
-That's it, no install needed. You can also open the folder in VS Code and use the Live Server extension if you like.
+2. Create a free project on [supabase.com](https://supabase.com).
+3. In Supabase, open **SQL Editor**, paste everything from `supabase/schema.sql` and press **Run**. This creates the `products` table and its security rules.
+4. In Supabase, open **Project Settings > API** and copy the **Project URL** and the **anon public** key into `config.js`.
+5. Open `index.html` with the Live Server extension in VS Code (or any static server) and create an account.
 
 ## How to Use
 
@@ -48,19 +53,11 @@ That's it, no install needed. You can also open the folder in VS Code and use th
 - Press **Export CSV** to download all products as `products.csv`.
 - Use the button at the top right to switch between dark and light mode.
 
-## Where the Data Is Stored
+## How the Data Is Stored
 
-Everything is kept in your browser's localStorage:
+Products live in the `products` table in Supabase (PostgreSQL). Every row has a `user_id` linked to the account that created it, and Row Level Security policies only let a logged-in user read, add, update or delete rows where `user_id` is their own id. The anon key in `config.js` is public by design; the database rules are what protect the data.
 
-| Key | What it holds |
-| --- | --- |
-| `cruds.products.v2` | The list of products |
-| `cruds.nextId` | The next ID to give a new product |
-| `cruds.theme` | Your theme choice (`dark` or `light`) |
-
-If you used the old version of the app, your products were saved under the key `product`. The app moves them to the new key the first time it opens, so nothing is lost.
-
-Since the data lives in the browser, clearing your browser data will delete it, and it won't show up on another device.
+Only the theme choice (`cruds.theme`) is kept in localStorage.
 
 ## Project Structure
 
@@ -68,14 +65,15 @@ Since the data lives in the browser, clearing your browser data will delete it, 
 CRUDS/
 ├── index.html   page layout
 ├── style.css    styles and theme colors
-├── main.js      app logic
+├── main.js      app logic and database calls
+├── config.js    Supabase project URL and anon key
+├── supabase/
+│   └── schema.sql  database table and security rules
 └── README.md
 ```
 
 ## Roadmap
 
-- A Node.js + Express API so the data is not tied to one browser
-- Saving products in a real database
 - Importing products from a CSV file
 
 ## Author
