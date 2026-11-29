@@ -1,8 +1,8 @@
-const STORAGE_KEY = 'cruds.products.v2';
-const OLD_KEY = 'product';
-const ID_KEY = 'cruds.nextId';
 const THEME_KEY = 'cruds.theme';
 const PER_PAGE = 10;
+
+// One Supabase client for the whole app. It talks to the database and handles login.
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let form = document.getElementById('productForm');
 let title = document.getElementById('title');
@@ -29,6 +29,23 @@ let pageInfo = document.getElementById('pageInfo');
 let toast = document.getElementById('toast');
 let themeBtn = document.getElementById('themeBtn');
 
+let loadingScreen = document.getElementById('loadingScreen');
+let authScreen = document.getElementById('authScreen');
+let authForm = document.getElementById('authForm');
+let authTitle = document.getElementById('authTitle');
+let authEmail = document.getElementById('authEmail');
+let authPassword = document.getElementById('authPassword');
+let authError = document.getElementById('authError');
+let authSubmit = document.getElementById('authSubmit');
+let authSwitch = document.getElementById('authSwitch');
+let authSwitchText = document.getElementById('authSwitchText');
+let app = document.getElementById('app');
+let userEmail = document.getElementById('userEmail');
+let logoutBtn = document.getElementById('logoutBtn');
+
+let products = [];
+let currentUser = null;
+let authMode = 'login';
 let mode = 'create';
 let editId = null;
 let searchMode = 'title';
@@ -56,78 +73,153 @@ function getProductTotal(product) {
   return round(product.price + product.taxes + product.ads - product.discount);
 }
 
-function loadProducts() {
-  let saved = localStorage.getItem(STORAGE_KEY);
-  if (saved !== null) {
-    try {
-      let list = JSON.parse(saved);
-      return Array.isArray(list) ? list : [];
-    } catch (error) {
-      return [];
-    }
-  }
-  return migrateOldProducts();
+// ---------- Database ----------
+
+// The database sends numbers back as text sometimes, so we turn them into real numbers.
+function fromRow(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    price: Number(row.price),
+    taxes: Number(row.taxes),
+    ads: Number(row.ads),
+    discount: Number(row.discount),
+    count: Number(row.count),
+    category: row.category,
+  };
 }
 
-function migrateOldProducts() {
-  let old = localStorage.getItem(OLD_KEY);
-  if (old === null) return [];
+async function loadProducts() {
+  let { data, error } = await db
+    .from('products')
+    .select('id, title, price, taxes, ads, discount, count, category')
+    .order('id');
+  if (error) throw error;
+  products = data.map(fromRow);
+}
 
-  let oldList;
+async function createProduct(product) {
+  let { data, error } = await db.from('products').insert(product).select().single();
+  if (error) throw error;
+  products.push(fromRow(data));
+}
+
+async function updateProduct(id, product) {
+  let { data, error } = await db.from('products').update(product).eq('id', id).select().single();
+  if (error) throw error;
+  let index = products.findIndex(p => p.id === id);
+  if (index !== -1) products[index] = fromRow(data);
+}
+
+async function deleteProduct(id) {
+  let { error } = await db.from('products').delete().eq('id', id);
+  if (error) throw error;
+  products = products.filter(p => p.id !== id);
+}
+
+async function deleteAllProducts() {
+  // Row Level Security makes sure this only deletes the current user's products.
+  let { error } = await db.from('products').delete().eq('user_id', currentUser.id);
+  if (error) throw error;
+  products = [];
+}
+
+function showDbError(error) {
+  console.error(error);
+  showToast('Something went wrong: ' + (error.message || 'please try again'), true);
+}
+
+// ---------- Login ----------
+
+function setAuthMode(newMode) {
+  authMode = newMode;
+  let isLogin = newMode === 'login';
+  authTitle.textContent = isLogin ? 'Log in' : 'Create an account';
+  authSubmit.textContent = isLogin ? 'Log in' : 'Sign up';
+  authSwitchText.textContent = isLogin ? 'No account yet?' : 'Already have an account?';
+  authSwitch.textContent = isLogin ? 'Create one' : 'Log in';
+  authPassword.autocomplete = isLogin ? 'current-password' : 'new-password';
+  authError.textContent = '';
+}
+
+authSwitch.addEventListener('click', () => setAuthMode(authMode === 'login' ? 'signup' : 'login'));
+
+authForm.addEventListener('submit', async function (event) {
+  event.preventDefault();
+  authError.textContent = '';
+  let email = authEmail.value.trim();
+  let password = authPassword.value;
+
+  if (!email || !password) {
+    authError.textContent = 'Enter your email and password';
+    return;
+  }
+  if (password.length < 6) {
+    authError.textContent = 'Password must be at least 6 characters';
+    return;
+  }
+
+  authSubmit.disabled = true;
+  let result = authMode === 'login'
+    ? await db.auth.signInWithPassword({ email, password })
+    : await db.auth.signUp({ email, password });
+  authSubmit.disabled = false;
+
+  if (result.error) {
+    authError.textContent = result.error.message;
+    return;
+  }
+  if (authMode === 'signup' && !result.data.session) {
+    authError.textContent = 'Check your email to confirm your account, then log in.';
+    setAuthMode('login');
+  }
+  // When login works, onAuthStateChange below opens the app.
+});
+
+logoutBtn.addEventListener('click', async function () {
+  await db.auth.signOut();
+});
+
+async function showApp(user) {
+  currentUser = user;
+  userEmail.textContent = user.email;
+  loadingScreen.hidden = false;
+  authScreen.hidden = true;
   try {
-    oldList = JSON.parse(old);
+    await loadProducts();
   } catch (error) {
-    return [];
+    showDbError(error);
   }
-  if (!Array.isArray(oldList)) return [];
+  loadingScreen.hidden = true;
+  app.hidden = false;
+  clearData();
+  setCreateMode();
+  currentPage = 1;
+  showData();
+}
 
-  let list = [];
-  for (let item of oldList) {
-    if (!item) continue;
-    let product = {
-      id: 0,
-      title: String(item.title || '').trim(),
-      price: toNumber(item.price),
-      taxes: toNumber(item.taxes),
-      ads: toNumber(item.ads),
-      discount: toNumber(item.discount),
-      count: 1,
-      category: String(item.category || '').trim(),
-    };
-    let same = list.find(p =>
-      p.title === product.title &&
-      p.price === product.price &&
-      p.taxes === product.taxes &&
-      p.ads === product.ads &&
-      p.discount === product.discount &&
-      p.category === product.category
-    );
-    if (same) {
-      same.count++;
-    } else {
-      product.id = list.length + 1;
-      list.push(product);
-    }
+function showLogin() {
+  currentUser = null;
+  products = [];
+  app.hidden = true;
+  loadingScreen.hidden = true;
+  authScreen.hidden = false;
+  authForm.reset();
+  setAuthMode('login');
+}
+
+// Runs on page load and every time the user logs in or out.
+db.auth.onAuthStateChange(function (event, session) {
+  let user = session ? session.user : null;
+  if (user && (!currentUser || currentUser.id !== user.id)) {
+    // setTimeout avoids running database calls inside the auth callback.
+    setTimeout(() => showApp(user), 0);
+  } else if (!user) {
+    showLogin();
   }
+});
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  localStorage.removeItem(OLD_KEY);
-  return list;
-}
-
-let products = loadProducts();
-
-function saveProducts() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
-}
-
-function getNextId() {
-  let maxId = products.reduce((max, p) => Math.max(max, p.id), 0);
-  let savedId = Number(localStorage.getItem(ID_KEY)) || 1;
-  let id = Math.max(savedId, maxId + 1);
-  localStorage.setItem(ID_KEY, id + 1);
-  return id;
-}
+// ---------- Form ----------
 
 function getTotal() {
   if (price.value === '') {
@@ -240,27 +332,27 @@ function setCreateMode() {
   cancelBtn.hidden = true;
 }
 
-form.addEventListener('submit', function (event) {
+form.addEventListener('submit', async function (event) {
   event.preventDefault();
   let product = readForm();
   if (!product) return;
 
-  if (mode === 'create') {
-    product = { id: getNextId(), ...product };
-    products.push(product);
-    showToast('Product created');
-  } else {
-    let index = products.findIndex(p => p.id === editId);
-    if (index !== -1) {
-      products[index] = { id: editId, ...product };
+  submit.disabled = true;
+  try {
+    if (mode === 'create') {
+      await createProduct(product);
+      showToast('Product created');
+    } else {
+      await updateProduct(editId, product);
+      showToast('Product updated');
     }
-    showToast('Product updated');
+    clearData();
+    setCreateMode();
+    showData();
+  } catch (error) {
+    showDbError(error);
   }
-
-  saveProducts();
-  clearData();
-  setCreateMode();
-  showData();
+  submit.disabled = false;
 });
 
 function updateData(id) {
@@ -301,34 +393,42 @@ document.addEventListener('keydown', function (event) {
   }
 });
 
-function deleteData(id) {
+async function deleteData(id) {
   let product = products.find(p => p.id === id);
   if (!product) return;
   if (!confirm(`Delete "${product.title}"?`)) return;
 
-  products = products.filter(p => p.id !== id);
-  saveProducts();
-  if (editId === id) {
-    clearData();
-    setCreateMode();
+  try {
+    await deleteProduct(id);
+    if (editId === id) {
+      clearData();
+      setCreateMode();
+    }
+    showData();
+    showToast('Product deleted');
+  } catch (error) {
+    showDbError(error);
   }
-  showData();
-  showToast('Product deleted');
 }
 
-deleteAllBtn.addEventListener('click', function () {
+deleteAllBtn.addEventListener('click', async function () {
   if (products.length === 0) return;
   if (!confirm(`Delete all ${products.length} products? This can't be undone.`)) return;
 
-  products = [];
-  saveProducts();
-  if (mode === 'update') {
-    clearData();
-    setCreateMode();
+  deleteAllBtn.disabled = true;
+  try {
+    await deleteAllProducts();
+    if (mode === 'update') {
+      clearData();
+      setCreateMode();
+    }
+    currentPage = 1;
+    showData();
+    showToast('All products deleted');
+  } catch (error) {
+    showDbError(error);
   }
-  currentPage = 1;
-  showData();
-  showToast('All products deleted');
+  deleteAllBtn.disabled = false;
 });
 
 tbody.addEventListener('click', function (event) {
@@ -341,6 +441,8 @@ tbody.addEventListener('click', function (event) {
     deleteData(id);
   }
 });
+
+// ---------- Table ----------
 
 function compareProducts(a, b) {
   let x = sortKey === 'total' ? getProductTotal(a) : a[sortKey];
@@ -533,11 +635,12 @@ exportBtn.addEventListener('click', function () {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 });
 
-function showToast(message) {
+function showToast(message, isError) {
   toast.textContent = message;
+  toast.classList.toggle('error-toast', Boolean(isError));
   toast.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), isError ? 5000 : 2500);
 }
 
 function setTheme(theme) {
@@ -556,6 +659,3 @@ themeBtn.addEventListener('click', function () {
   localStorage.setItem(THEME_KEY, theme);
   setTheme(theme);
 });
-
-clearData();
-showData();

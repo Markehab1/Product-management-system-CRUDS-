@@ -14,6 +14,35 @@
       <button type="button" id="themeBtn" class="theme-btn">Light mode</button>
     </div>
 
+    <div class="loading" id="loadingScreen">Loading...</div>
+
+    <section class="auth input" id="authScreen" hidden>
+      <h2 id="authTitle">Log in</h2>
+      <p class="auth-sub">Your products are saved in the cloud, so you can see them on any device.</p>
+      <form id="authForm" novalidate>
+        <div class="field">
+          <label for="authEmail">Email</label>
+          <input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com">
+        </div>
+        <div class="field">
+          <label for="authPassword">Password</label>
+          <input type="password" id="authPassword" autocomplete="current-password" placeholder="At least 6 characters">
+        </div>
+        <small class="error" id="authError"></small>
+        <button type="submit" id="authSubmit">Log in</button>
+      </form>
+      <p class="auth-switch">
+        <span id="authSwitchText">No account yet?</span>
+        <button type="button" id="authSwitch" class="link-btn">Create one</button>
+      </p>
+    </section>
+
+    <main id="app" hidden>
+    <div class="userbar">
+      <span>Signed in as <strong id="userEmail"></strong></span>
+      <button type="button" id="logoutBtn" class="secondary">Log out</button>
+    </div>
+
     <form class="input" id="productForm" novalidate>
       <div class="field">
         <label for="title">Title</label>
@@ -133,6 +162,7 @@
         <button type="button" id="nextBtn" class="secondary">Next</button>
       </div>
     </div>
+    </main>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -140,6 +170,8 @@
   <footer>
     <p>Developed by <span class="my-name">Mark Ehab</span></p>
   </footer>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="config.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

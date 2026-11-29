@@ -418,6 +418,76 @@ th.desc .sort::after {
   transform: translate(-50%, 0);
 }
 
+.toast.error-toast {
+  background: var(--danger);
+}
+
+.loading {
+  text-align: center;
+  color: var(--muted);
+  padding: 60px 0;
+}
+
+.auth {
+  max-width: 420px;
+  margin: 24px auto 0;
+}
+
+.auth h2 {
+  font-size: 20px;
+  margin-bottom: 6px;
+}
+
+.auth-sub {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 16px;
+  line-height: 1.5;
+}
+
+.auth .error {
+  margin: 0 0 10px;
+}
+
+.auth-switch {
+  margin-top: 14px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.link-btn,
+.link-btn:hover {
+  width: auto;
+  height: auto;
+  background: none;
+  color: var(--accent);
+  padding: 0;
+  font-size: 13px;
+  text-decoration: underline;
+}
+
+.userbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.userbar strong {
+  color: var(--text);
+  word-break: break-all;
+}
+
+.userbar button {
+  width: auto;
+  padding: 0 16px;
+  flex-shrink: 0;
+}
+
 footer {
   text-align: center;
   padding: 14px 0;
